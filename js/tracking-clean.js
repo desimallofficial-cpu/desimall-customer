@@ -441,7 +441,7 @@ const TrackingClean = {
     title.textContent = live ? 'Live location is active' : 'Showing latest available location';
     subtitle.textContent = this.liveSubtitleForMode(mode);
 
-    await this.drawRoute(rLat, rLon, cLat, cLon, data);
+    await this.drawRoute(rLat, rLon, cLat, cLon, data, mode);
   },
 
   liveSubtitleForMode(mode) {
@@ -451,7 +451,7 @@ const TrackingClean = {
     return 'Rider is heading to your address.';
   },
 
-  async drawRoute(rLat, rLon, cLat, cLon, data) {
+  async drawRoute(rLat, rLon, cLat, cLon, data, mode) {
     const map = this.ensureMap([rLat, rLon]);
     if (!map) return;
 
@@ -492,7 +492,7 @@ const TrackingClean = {
       const mins = Math.max(1, Math.ceil(Number(route.duration || 0) / 60));
       document.getElementById('distanceText').textContent =
         `${km < 1 ? Math.round(km*1000)+' m' : km.toFixed(1)+' km'} away`;
-      document.getElementById('etaText').textContent = `ETA about ${Math.min(25, mins)} min`;
+      document.getElementById('etaText').textContent = `ETA about ${mode === 'marketplace' ? mins : Math.min(25, mins)} min`;
     } catch (_) {
       const coords = [[rLat,rLon],[cLat,cLon]];
       if (this.routeLine) this.routeLine.setLatLngs(coords);
@@ -500,10 +500,10 @@ const TrackingClean = {
       map.fitBounds(this.routeLine.getBounds(), { padding:[35,35], maxZoom:17 });
       document.getElementById('distanceText').textContent = 'Route temporarily unavailable';
       document.getElementById('etaText').textContent =
-        data?.etaMinutes ? `ETA about ${Math.min(25, Number(data.etaMinutes))} min` : 'Live delivery';
+        mode !== 'marketplace' && data?.etaMinutes ? `ETA about ${Math.min(25, Number(data.etaMinutes))} min` : 'Live delivery';
     }
 
-    const age = Number(data?.ageSeconds ?? data?.locationAgeSeconds);
+    const age = Number(data?.location?.ageSeconds ?? data?.ageSeconds ?? data?.locationAgeSeconds);
     document.getElementById('updatedText').textContent =
       Number.isFinite(age) ? `Updated ${Math.max(0,Math.round(age))}s ago` : 'Live';
   },
