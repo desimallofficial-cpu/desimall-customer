@@ -1,1 +1,26 @@
-const ReviewManager={productId:'',reviews:[],key(){return`desimall_reviews_${this.productId}`},init(product){this.productId=String(product.ProductID||product.ID);try{this.reviews=JSON.parse(localStorage.getItem(this.key()))||[]}catch{}if(!this.reviews.length)this.reviews=[{name:'Verified Customer',rating:5,text:'Good quality and comfortable product. Delivery was also on time.',date:'2026-07-20',verified:true},{name:'DesiMall Buyer',rating:4,text:'Value for money and product matches the description.',date:'2026-07-16',verified:true}];this.mount()},mount(){const host=document.querySelector('.related-products-section')||document.querySelector('main');const s=document.createElement('section');s.className='reviews-section';s.innerHTML=`<div class="reviews-head"><div><span class="eyebrow">CUSTOMER FEEDBACK</span><h2>Ratings & Reviews</h2></div><strong id="reviewAverage"></strong></div><div class="reviews-layout"><form id="reviewForm" class="review-form"><h3>Write a review</h3><label>Rating</label><div class="star-input" id="starInput">${[1,2,3,4,5].map(n=>`<button type="button" data-rating="${n}"><i class="fa-regular fa-star"></i></button>`).join('')}</div><label>Your review</label><textarea id="reviewText" required placeholder="Share your experience..."></textarea><button class="btn-review" type="submit">Submit review</button></form><div class="review-list" id="reviewList"></div></div>`;host.parentNode.insertBefore(s,host);this.selected=5;document.querySelectorAll('#starInput button').forEach(b=>b.onclick=()=>{this.selected=Number(b.dataset.rating);this.paintStars()});this.paintStars();document.getElementById('reviewForm').onsubmit=e=>{e.preventDefault();this.add()};this.render()},paintStars(){document.querySelectorAll('#starInput button i').forEach((i,n)=>i.className=`fa-${n<this.selected?'solid':'regular'} fa-star`)},add(){let u;try{u=JSON.parse(localStorage.getItem('desimall_user'))}catch{}const text=document.getElementById('reviewText').value.trim();if(!text)return;this.reviews.unshift({name:u?.Name||u?.FullName||'DesiMall Customer',rating:this.selected,text,date:new Date().toISOString(),verified:!!u});localStorage.setItem(this.key(),JSON.stringify(this.reviews));document.getElementById('reviewForm').reset();this.selected=5;this.paintStars();this.render()},render(){const avg=this.reviews.reduce((s,r)=>s+Number(r.rating),0)/Math.max(1,this.reviews.length);document.getElementById('reviewAverage').textContent=`${avg.toFixed(1)} ★ · ${this.reviews.length} reviews`;document.getElementById('reviewList').innerHTML=this.reviews.map(r=>`<article class="review-card"><div class="review-top"><strong>${this.esc(r.name)}</strong><span>${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</span></div>${r.verified?'<small class="verified-review"><i class="fa-solid fa-circle-check"></i> Verified purchase</small>':''}<p>${this.esc(r.text)}</p><time>${new Date(r.date).toLocaleDateString('en-IN')}</time></article>`).join('')},esc:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
+/* DesiMall published reviews — no local or demo reviews. */
+window.ReviewManager = {
+  async fetch(productId) {
+    const id=String(productId||'');
+    if(!/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Invalid product ID');
+    const response=await fetch('https://desimall-backend.onrender.com/api/v1/reviews/public/product/'+encodeURIComponent(id),{cache:'no-store',credentials:'omit'});
+    if(!response.ok) throw new Error('Reviews unavailable');
+    const data=await response.json();
+    if(!data.success||!Array.isArray(data.reviews)) throw new Error('Invalid review response');
+    return data.reviews.filter(r=>Number.isInteger(Number(r.rating))&&Number(r.rating)>=1&&Number(r.rating)<=5);
+  },
+  summary(rows){return {count:rows.length,average:rows.length?rows.reduce((s,r)=>s+Number(r.rating),0)/rows.length:0};},
+  async init(product){
+    const host=document.getElementById('dmPublicReviews'); if(!host)return;
+    const set=(id,value)=>{const e=document.getElementById(id);if(e)e.textContent=value;};
+    set('ratingVal','—');set('reviewCount','');host.textContent='Loading reviews…';
+    try{
+      const rows=await this.fetch(product.ProductID||product.ID||product.id), s=this.summary(rows);
+      set('ratingVal',s.count?s.average.toFixed(1):'New');set('reviewCount',s.count?(s.count===50?'Latest 50 reviews':s.count+' review'+(s.count===1?'':'s')):'');
+      host.replaceChildren();
+      const add=(parent,tag,text)=>{const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e;};
+      add(host,'p',s.count?`${s.average.toFixed(1)} / 5 · ${s.count===50?'Latest 50 reviews':s.count+' published review'+(s.count===1?'':'s')}`:'No published reviews yet.');
+      for(const r of rows){const card=add(host,'article','');card.style.cssText='border-top:1px solid #64748b55;padding:14px 0;overflow-wrap:anywhere';const stars=add(card,'strong','★'.repeat(Number(r.rating))+'☆'.repeat(5-Number(r.rating)));stars.style.color='#ff9d32';add(card,'p',r.review_text||'');if(r.created_at)add(card,'small',new Date(r.created_at).toLocaleDateString('en-IN'));if(r.seller_reply)add(card,'p','Seller reply: '+r.seller_reply);}
+    }catch(e){host.textContent='Reviews could not be loaded. Please refresh to try again.';console.warn('Public reviews:',e);}
+  }
+};

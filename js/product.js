@@ -37,7 +37,7 @@ const ProductDetailsApp={
     this.related();
     this.updateUser();
     this.updateLocation();
-    if(window.ReviewManager)ReviewManager.init(this.state.product);
+    if(window.ReviewManager)window.ReviewManager.init(this.state.product);
   },
 
   updateUser(){
@@ -61,7 +61,7 @@ const ProductDetailsApp={
     const old=Number(p.MRP||p.Price||price);
     const discount=old>price&&old>0?Math.round((old-price)*100/old):Number(p.Discount||0);
     const stock=Number(p.Stock??0);
-    const rating=Number(p.Rating||0);
+    const rating=0;
     const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
 
     set('breadcrumbCategory',p.Category||p.CategoryName||'General');

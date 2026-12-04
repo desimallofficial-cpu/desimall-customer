@@ -89,14 +89,24 @@ const DesiMallApp = {
         : [];
     this.state.products = (this.state.products || []).filter(p => !this.isFoodProduct(p));
 
+    this.state.products.forEach(p=>{p.Rating=0;});
     this.renderBanners();
     this.renderCategories();
     this.renderPromotions();
     this.applyFilters();
+    this.loadPublishedRatings();
 
     if (products.status === 'rejected') {
       this.showToast('Products load nahi ho paaye. API check karein.');
     }
+  },
+
+  async loadPublishedRatings(){
+    const products=this.state.products;
+    let next=0;
+    const worker=async()=>{while(next<products.length){const p=products[next++];try{const rows=await window.ReviewManager.fetch(p.ProductID||p.ID||p.id);const s=window.ReviewManager.summary(rows);p.Rating=s.average;p.PublishedReviewCount=s.count;}catch(e){p.Rating=0;p.PublishedReviewCount=0;}}};
+    await Promise.all(Array.from({length:Math.min(4,products.length)},worker));
+    this.renderPromotions();this.applyFilters();
   },
 
   openProduct(id) {
