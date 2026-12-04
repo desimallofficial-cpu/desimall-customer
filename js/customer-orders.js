@@ -85,7 +85,70 @@ const CustomerOrders = {
     };
     confirmCancelOrder.onclick = () => this.submitCancelOrder();
 
+    document.getElementById('ordersContainer').addEventListener('click', e => {
+      const button = e.target.closest('[data-review-order]');
+      if (button) this.openReview(button.dataset.reviewOrder);
+    });
     await this.load();
+  },
+
+  async openReview(id) {
+    const order = this.orders.find(o => String(o.OrderID || o.id) === id);
+    if (!order) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'dm-review-dialog';
+    dialog.innerHTML = '<div class="dm-review-head"><h2>Rate &amp; Review</h2><button type="button" aria-label="Close">×</button></div><p class="dm-review-note" role="status">Loading eligible reviews…</p><div class="dm-review-targets"></div>';
+    document.body.append(dialog);
+    dialog.querySelector('.dm-review-head button').onclick = () => dialog.close();
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    dialog.showModal();
+    const note = dialog.querySelector('.dm-review-note');
+    const host = dialog.querySelector('.dm-review-targets');
+    const request = (path, options={}) => DesiMallAPI._rest(path, {token:DesiMallAuth.getAccessToken(), ...options});
+    try {
+      const [eligible, history] = await Promise.all([
+        request('/api/v1/customer/reviews/eligible/' + encodeURIComponent(id)),
+        request('/api/v1/customer/reviews')
+      ]);
+      if (!dialog.isConnected) return;
+      if (!eligible.success || !history.success) throw new Error('Could not load reviews.');
+      const labels = {product:'Product',seller:'Seller',rider:'Rider',delivery:'Delivery experience',food_item:'Food item',restaurant:'Restaurant',trial:'Try-on experience'};
+      const targets = eligible.targets || [];
+      note.textContent = targets.length ? 'Choose a rating for each category you want to review. Reviews may require moderation.' : 'No eligible review targets.';
+      targets.forEach((target, index) => {
+        const existing = (history.reviews || []).find(r => r.module === eligible.module && r.source_id === target.source_id && r.target_type === target.target_type && r.target_id === target.target_id);
+        const item = (order.Items || []).find(i => i.OrderItemID === target.source_id);
+        const sellerItems = (order.Items || []).filter(i => i.SellerID === target.target_id).map(i => i.ProductName).filter(Boolean);
+        const name = ['product','food_item'].includes(target.target_type) ? item?.ProductName : target.target_type === 'seller' ? [...new Set(sellerItems)].join(', ') : '';
+        const form = document.createElement('form');
+        form.className = 'dm-review-form';
+        form.innerHTML = `<h3>${this.esc(labels[target.target_type] || target.target_type)}${name ? ' · '+this.esc(name) : ''}</h3><div class="dm-review-stars" role="group" aria-label="Rating"></div><textarea maxlength="1500" rows="3" placeholder="Write your review (optional)" aria-label="Written review"></textarea><button class="dm-review-save" type="submit">${existing ? 'Update review' : 'Submit review'}</button><p role="status" class="dm-review-result"></p>`;
+        const stars = form.querySelector('.dm-review-stars');
+        const result = form.querySelector('.dm-review-result');
+        const input = form.querySelector('textarea');
+        const save = form.querySelector('.dm-review-save');
+        let rating = Number(existing?.rating || 0);
+        input.value = existing?.review_text || '';
+        if(existing) result.textContent = 'Saved rating: '+rating+'/5 · '+(existing.status || 'submitted');
+        const paint = () => [...stars.children].forEach((b,i) => {b.classList.toggle('selected',i<rating);b.setAttribute('aria-pressed',String(i+1===rating));});
+        for(let n=1;n<=5;n++) {
+          const b=document.createElement('button'); b.type='button'; b.textContent='★'; b.setAttribute('aria-label',n+' star'+(n===1?'':'s')); b.onclick=()=>{rating=n;paint();}; stars.append(b);
+        }
+        paint();
+        form.onsubmit = async e => {
+          e.preventDefault();
+          if(!rating){result.textContent='Please select 1–5 stars.';return;}
+          save.disabled=true; result.textContent='Saving…';
+          try {
+            const response=await request('/api/v1/customer/reviews',{method:'POST',data:{order_or_booking_id:id,target_type:target.target_type,target_id:target.target_id,source_id:target.source_id,rating,review_text:input.value,criteria:existing?.criteria || {}}});
+            if(!response.success) throw new Error(response.message || 'Review not saved.');
+            result.textContent='Review saved · '+(response.review?.status || 'submitted'); save.textContent='Update review';
+          } catch(error){result.textContent=error.message || 'Could not save review. Try again.';}
+          finally{save.disabled=false;}
+        };
+        host.append(form);
+      });
+    } catch(error){note.textContent=error.message || 'Could not load reviews. Close and try again.';}
   },
 
   async load() {
@@ -487,6 +550,12 @@ const CustomerOrders = {
               <a class="mo-action-btn invoice" href="invoice.html?id=${encodeURIComponent(internalId)}">
                 <i class="fa-solid fa-download"></i> Download Invoice
               </a>
+            ` : ''}
+
+            ${delivered ? `
+              <button type="button" class="mo-action-btn" style="color:#fbbf24;border-color:#b45309" data-review-order="${this.esc(internalId)}">
+                <i class="fa-solid fa-star"></i> Rate &amp; Review
+              </button>
             ` : ''}
 
             ${paymentUx.buyAgain ? `
