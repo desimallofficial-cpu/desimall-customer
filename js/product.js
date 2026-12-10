@@ -192,10 +192,41 @@ const ProductDetailsApp={
 
   related(){
     const p=this.state.product,c=document.getElementById('relatedProductsContainer');if(!c)return;
-    const cat=String(p.Category||p.CategoryName||'').toLowerCase();
-    let list=this.state.products.filter(x=>String(x.ProductID||x.ID)!==String(p.ProductID||p.ID)&&String(x.Category||x.CategoryName||'').toLowerCase()===cat);
-    if(list.length<4)list=[...list,...this.state.products.filter(x=>String(x.ProductID||x.ID)!==String(p.ProductID||p.ID)&&!list.includes(x))];
-    list=list.slice(0,4);
+        const getId = x => String(x.ProductID || x.ID || x.id || '');
+
+    const getCategory = x =>
+        String(x.CategoryID || x.category_id || '').trim().toLowerCase();
+
+    const getSubcategory = x =>
+        String(x.SubcategoryID || x.SubCategoryID || x.subcategory_id || '').trim().toLowerCase();
+
+    const cat = getCategory(p);
+    const sub = getSubcategory(p);
+    const seen = new Set([getId(p)]);
+
+    let list = this.state.products.filter(x => {
+        const id = getId(x);
+
+        if (!id || seen.has(id)) return false;
+        if (!cat || getCategory(x) !== cat) return false;
+        if (x.is_active === false || x.IsActive === false) return false;
+
+        const stock = x.Stock ?? x.stock ?? x.stock_quantity;
+        if (stock != null && Number(stock) <= 0) return false;
+
+        seen.add(id);
+        return true;
+    });
+
+    list.sort((a, b) => {
+        const score = x => sub && getSubcategory(x) === sub ? 1 : 0;
+        return score(b) - score(a);
+    });
+
+    list = list.slice(0, 4);
+
+    const section = document.getElementById('relatedProductsSection');
+    if (section) section.hidden = list.length === 0;
     c.innerHTML=list.map(x=>`<article class="related-product-card"><a href="product.html?id=${encodeURIComponent(x.ProductID||x.ID)}"><img src="${this.esc(this.image(x))}" alt="${this.esc(x.ProductName||x.Name||'Product')}"><h3>${this.esc(x.ProductName||x.Name||'Product')}</h3><strong>${this.money(x.FinalPrice||x.SalePrice||x.Price)}</strong><small>${this.esc(this.seller(x))}</small></a></article>`).join('');
   },
 
