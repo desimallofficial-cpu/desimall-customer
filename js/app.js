@@ -101,13 +101,44 @@ const DesiMallApp = {
     }
   },
 
-  async loadPublishedRatings(){
-    const products=this.state.products;
-    let next=0;
-    const worker=async()=>{while(next<products.length){const p=products[next++];try{const rows=await window.ReviewManager.fetch(p.ProductID||p.ID||p.id);const s=window.ReviewManager.summary(rows);p.Rating=s.average;p.PublishedReviewCount=s.count;}catch(e){p.Rating=0;p.PublishedReviewCount=0;}}};
-    await Promise.all(Array.from({length:Math.min(4,products.length)},worker));
-    this.renderPromotions();this.applyFilters();
+  
+  async loadPublishedRatings() {
+    const products = this.state.products;
+    let next = 0;
+
+    const worker = async () => {
+      while (next < products.length) {
+        const p = products[next++];
+
+        try {
+          const data = await window.ReviewManager.fetchPage(
+            p.ProductID || p.ID || p.id,
+            1,
+            1
+          );
+
+          p.Rating = Number(data.average_rating);
+          p.PublishedReviewCount = Number(data.total_reviews);
+
+        } catch (e) {
+          p.Rating = 0;
+          p.PublishedReviewCount = 0;
+          console.warn('Product rating unavailable:', e);
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from(
+        { length: Math.min(4, products.length) },
+        worker
+      )
+    );
+
+    this.renderPromotions();
+    this.applyFilters();
   },
+
 
   openProduct(id) {
     if (!id) return;
