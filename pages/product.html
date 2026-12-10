@@ -46,7 +46,118 @@
   } catch (_) {}
 })();
 </script>
+<style>
+/* DesiMall Similar Products UI Fix */
 
+#relatedProductsContainer {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+    align-items: stretch !important;
+}
+
+#relatedProductsContainer .related-product-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-sizing: border-box;
+    background: #ffffff !important;
+    border: 1px solid #dce2ea !important;
+    border-radius: 16px !important;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+#relatedProductsContainer .related-product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px #00000020;
+}
+
+#relatedProductsContainer .related-product-card a {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100%;
+    text-decoration: none !important;
+    color: inherit !important;
+}
+
+#relatedProductsContainer .related-product-card img {
+    display: block;
+    width: 100% !important;
+    height: 210px !important;
+    object-fit: contain !important;
+    padding: 12px;
+    box-sizing: border-box;
+    background: #ffffff;
+}
+
+#relatedProductsContainer .related-product-card h3 {
+    color: #172033 !important;
+    font-size: 16px !important;
+    line-height: 1.4;
+    min-height: 44px;
+    margin: 14px 14px 6px !important;
+    overflow-wrap: anywhere;
+}
+
+#relatedProductsContainer .related-product-card strong {
+    display: block;
+    color: #ff6b00 !important;
+    font-size: 20px !important;
+    margin: auto 14px 6px !important;
+}
+
+#relatedProductsContainer .related-product-card small {
+    display: block;
+    color: #64748b !important;
+    font-size: 13px !important;
+    margin: 0 14px 16px !important;
+}
+
+/* Dark Mode */
+
+:is(.dark-mode, .dark, [data-theme="dark"])
+#relatedProductsContainer .related-product-card {
+    background: #172130 !important;
+    border-color: #2c3b50 !important;
+}
+
+:is(.dark-mode, .dark, [data-theme="dark"])
+#relatedProductsContainer .related-product-card h3 {
+    color: #f8fafc !important;
+}
+
+:is(.dark-mode, .dark, [data-theme="dark"])
+#relatedProductsContainer .related-product-card small {
+    color: #a5b8cf !important;
+}
+
+/* Tablet and Mobile */
+
+@media (max-width: 900px) {
+    #relatedProductsContainer {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    #relatedProductsContainer .related-product-card img {
+        height: 150px !important;
+        padding: 8px;
+    }
+
+    #relatedProductsContainer .related-product-card h3 {
+        font-size: 14px !important;
+    }
+
+    #relatedProductsContainer .related-product-card strong {
+        font-size: 17px !important;
+    }
+}
+</style>
 </head>
 <body>
 
